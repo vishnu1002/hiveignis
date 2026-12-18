@@ -15,7 +15,7 @@ use crate::color::Rgb;
 use crate::settings::MouseSettings;
 use hidapi::{HidApi, HidDevice};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const VENDOR_IDS: [u16; 2] = [0x248A, 0x249A];
 pub const PRODUCT_IDS: [u16; 4] = [0x5C2E, 0x5D2E, 0x5E2E, 0x5C2F];
@@ -124,10 +124,58 @@ pub fn send_and_read(frame: &[u8; 32], timeout_ms: i32) -> Result<Option<Vec<u8>
 }
 
 pub fn raw_read_page(page: u8) -> Result<Option<Vec<u8>>, String> {
-    send_and_read(
-        &build_frame(0x01, 0x00, &[0x00, page]),
-        500,
-    )
+    send_and_read(&build_frame(0x01, 0x00, &[0x00, page]), 500)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Battery {
+    pub percent: u8,
+    /// Vendor status byte at reply offset 14. Treated as a charging/USB hint.
+    pub status: u8,
+}
+
+impl Battery {
+    pub fn charging(&self) -> bool {
+        self.status != 0
+    }
+}
+
+/// Reads the device-info page and decodes the battery field.
+///
+/// Request: `[10 00 01 0B ...]`
+/// Reply:   `[10 00 01 0B "E031" 85 01 11 01 00 4F ...]`
+/// The sensor id sits at offset 10 and the battery percentage at offset 13.
+pub fn read_battery() -> Result<Battery, String> {
+    let api = HidApi::new().map_err(|e| format!("HID init: {e}"))?;
+    let dev = open(&api)?;
+
+    let frame = build_frame(0x10, 0x0B, &[]);
+    let mut out = [0u8; 33];
+    out[1..].copy_from_slice(&frame);
+    dev.write(&out).map_err(|e| format!("Ignis write: {e}"))?;
+
+    let deadline = Instant::now() + Duration::from_millis(700);
+    let mut reply = [0u8; 64];
+    while Instant::now() < deadline {
+        match dev.read_timeout(&mut reply, 150) {
+            Ok(0) => {}
+            Ok(n) => {
+                let d = &reply[..n];
+                if d.len() > 14 && d[0] == 0x10 && d[3] == 0x0B {
+                    let percent = d[13];
+                    if percent <= 100 {
+                        return Ok(Battery {
+                            percent,
+                            status: d[14],
+                        });
+                    }
+                    return Err(format!("unexpected battery value {percent}"));
+                }
+            }
+            Err(e) => return Err(format!("Ignis read: {e}")),
+        }
+    }
+    Err("Ignis did not answer the battery query".into())
 }
 
 /* ------------------------------- DPI ------------------------------- */
@@ -244,43 +292,6 @@ pub fn macro_chunk(addr: u8, data: &[u8]) -> [u8; 32] {
     f
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn dpi_ladder_roundtrips() {
-        for dpi in [50u16, 400, 800, 1600, 3200, 6400, 10000, 12000, 13000, 24000] {
-            let raw = dpi_to_raw(dpi);
-            assert_eq!(raw_to_dpi(raw as u16), snap_dpi(dpi), "dpi {dpi} raw {raw}");
-        }
-    }
-
-    #[test]
-    fn dpi_snap_handles_the_gap() {
-        assert_eq!(snap_dpi(12050), 12000);
-        assert_eq!(snap_dpi(12600), 13000);
-        assert_eq!(snap_dpi(12400), 12000);
-        assert_eq!(snap_dpi(12500), 13000);
-    }
-
-    #[test]
-    fn frame_checksum_covers_payload() {
-        let f = build_frame(GROUP_DPI, REG_DPI, &[0x26, 8, 0, 8, 0]);
-        let sum: u8 = f[4..31].iter().fold(0u8, |a, b| a.wrapping_add(*b));
-        assert_eq!(f[31], sum);
-        assert_eq!(&f[..4], &[0x03, 0x00, 0x01, 0x25]);
-    }
-
-    #[test]
-    fn dpi_frame_encodes_active_stage_and_count() {
-        let f = dpi_frame(&[400, 800, 1600], 2);
-        assert_eq!(f[4], 0x23);
-        let raw = dpi_to_raw(1600) as u8;
-        assert_eq!(&f[13..17], &[raw, 0, raw, 0]);
-    }
-}
-
 fn write_frames(frames: &[[u8; 32]]) -> Result<(), String> {
     let api = HidApi::new().map_err(|e| format!("HID init: {e}"))?;
     let dev = open(&api)?;
@@ -328,4 +339,41 @@ pub fn apply_all(m: &MouseSettings) -> Result<(), String> {
 /// mouse is usable again even if the slot order is unknown.
 pub fn recover_left_click() -> Result<(), String> {
     send(&buttons_frame(&[[0x10, 0x01, 0x00]; 6]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dpi_ladder_roundtrips() {
+        for dpi in [50u16, 400, 800, 1600, 3200, 6400, 10000, 12000, 13000, 24000] {
+            let raw = dpi_to_raw(dpi);
+            assert_eq!(raw_to_dpi(raw), snap_dpi(dpi), "dpi {dpi} raw {raw}");
+        }
+    }
+
+    #[test]
+    fn dpi_snap_handles_the_gap() {
+        assert_eq!(snap_dpi(12050), 12000);
+        assert_eq!(snap_dpi(12600), 13000);
+        assert_eq!(snap_dpi(12400), 12000);
+        assert_eq!(snap_dpi(12500), 13000);
+    }
+
+    #[test]
+    fn frame_checksum_covers_payload() {
+        let f = build_frame(GROUP_DPI, REG_DPI, &[0x26, 8, 0, 8, 0]);
+        let sum: u8 = f[4..31].iter().fold(0u8, |a, b| a.wrapping_add(*b));
+        assert_eq!(f[31], sum);
+        assert_eq!(&f[..4], &[0x03, 0x00, 0x01, 0x25]);
+    }
+
+    #[test]
+    fn dpi_frame_encodes_active_stage_and_count() {
+        let f = dpi_frame(&[400, 800, 1600], 2);
+        assert_eq!(f[4], 0x23);
+        let raw = dpi_to_raw(1600) as u8;
+        assert_eq!(&f[13..17], &[raw, 0, raw, 0]);
+    }
 }

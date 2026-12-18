@@ -127,9 +127,9 @@ impl Workspace {
     }
 
     fn header(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (mouse, keyboard) = {
+        let (mouse, keyboard, battery) = {
             let s = self.state.read(cx);
-            (s.mouse.is_some(), s.keyboard.is_some())
+            (s.mouse.is_some(), s.keyboard.is_some(), s.battery)
         };
         let success = cx.theme().success;
         let danger = cx.theme().danger;
@@ -179,6 +179,38 @@ impl Workspace {
                     .gap_2()
                     .child(pill("Ignis", mouse))
                     .child(pill("Hive 75", keyboard))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .px_2()
+                            .py_1()
+                            .rounded_full()
+                            .bg(secondary)
+                            .child(
+                                div()
+                                    .size(px(7.))
+                                    .rounded_full()
+                                    .bg(match battery {
+                                        Some(p) if p < 20 => danger,
+                                        Some(p) if p < 50 => cx.theme().yellow,
+                                        Some(_) => success,
+                                        None => muted,
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child(format!(
+                                        "Battery {}",
+                                        battery
+                                            .map(|p| format!("{p}%"))
+                                            .unwrap_or_else(|| "--".into())
+                                    )),
+                            ),
+                    )
                     .child(
                         Button::new("refresh-devices")
                             .small()

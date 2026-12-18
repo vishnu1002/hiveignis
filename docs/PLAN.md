@@ -8,6 +8,14 @@ Platform: Windows 10/11
 
 ---
 
+## Progress
+
+- 2026-12-18: repository initialized; app renamed **HiveIgnis**; Ignis battery
+  query decoded; low-battery policy and tray notification implemented and
+  verified end-to-end.
+
+---
+
 ## 1. Summary
 
 A small, dark, tray-first Windows utility that controls one mouse and one keyboard:
@@ -186,11 +194,11 @@ Requirements:
 
 Implementation:
 
-1. Decode the battery command. Investigate in this order:
-   - Listen to the Ignis vendor input reports and correlate with the OEM app's
-     displayed battery level.
-   - Inspect the OEM app's HID calls around battery UI updates.
-   - Compare with other XiChen-based devices in Cosmic Byte's public Orbit JS.
+1. Battery command (decoded):
+   - Request: `[10 00 01 0B ...]` on the vendor collection.
+   - Reply: `[10 00 01 0B "E031" 85 01 11 01 00 4F ...]`.
+   - Offset 10 is the sensor id (`0x11`), offset 13 is the battery percentage,
+     offset 14 is a charging/USB hint (`0x01` while charging).
 2. `devices/battery.rs` with a `BatteryMonitor` thread:
    - Owns its own HID handle.
    - Sends `BatteryEvent` through an async channel to `AppState`.
@@ -207,9 +215,8 @@ notification; recovering above 25% re-arms it.
 
 ## 8. Naming
 
-Working title: HiveIgnis. The name is device-specific and already
-used in the UI. Alternatives: Peripheral Studio, InputForge, GhostInput.
-Decision to be recorded before the first commit.
+Decided: **HiveIgnis** (crate, binary, window title and config folder).
+It is device-specific, short and already used throughout the UI.
 
 ## 9. Risks and unknowns
 

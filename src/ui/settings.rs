@@ -45,9 +45,9 @@ fn set_run_at_login(enable: bool) -> Result<(), String> {
 
 impl Workspace {
     pub fn view_settings(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (settings, muted) = {
+        let (settings, muted, battery) = {
             let s = self.state.read(cx);
-            (s.settings.clone(), cx.theme().muted_foreground)
+            (s.settings.clone(), cx.theme().muted_foreground, s.battery)
         };
 
         v_flex()
@@ -117,6 +117,57 @@ impl Workspace {
                             ),
                     )
                     .footer("The tray icon starts with the app; close the window to keep running in the background."),
+            )
+            .child(
+                GroupBox::new()
+                    .fill()
+                    .title("Notifications")
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .py_1()
+                            .child(div().text_sm().child("Low mouse battery alert"))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child("Below 20% · re-arms above 25%"),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .justify_between()
+                            .py_1()
+                            .child(div().text_sm().child("Current Ignis battery"))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child(
+                                        battery
+                                            .map(|p| format!("{p}%"))
+                                            .unwrap_or_else(|| "not read yet".into()),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        h_flex().justify_end().child(
+                            Button::new("test-notification")
+                                .small()
+                                .label("Send test notification")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::tray::notify(
+                                        "Ignis battery low",
+                                        "This is a test notification from HiveIgnis.",
+                                    );
+                                    this.update_state(cx, |s, _| {
+                                        s.status = "Test notification sent".into();
+                                    });
+                                })),
+                        ),
+                    ),
             )
             .child(
                 GroupBox::new()

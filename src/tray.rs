@@ -11,18 +11,69 @@ use windows::Win32::Foundation::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_WARNING, NIM_ADD,
+    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
     DispatchMessageW, GetCursorPos, GetMessageW, GetWindowLongPtrW, LoadIconW, LoadImageW,
     PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
     SetWindowLongPtrW, TrackPopupMenu, TranslateMessage, GWLP_USERDATA, HICON, IDI_APPLICATION,
-    IMAGE_ICON, LR_LOADFROMFILE, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+    IMAGE_ICON, LR_LOADFROMFILE, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN,
+    TPM_LEFTALIGN,
     TPM_RETURNCMD, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP,
     WM_NULL, WM_RBUTTONUP, WNDCLASSW,
 };
 use std::os::windows::ffi::OsStrExt;
+use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
+
+static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
+static BATTERY_PERCENT: AtomicI32 = AtomicI32::new(-1);
+
+struct NotificationPayload {
+    title: [u16; 64],
+    body: [u16; 256],
+}
+
+fn copy_wide(text: &str, dst: &mut [u16]) {
+    let limit = dst.len().saturating_sub(1);
+    for (slot, ch) in dst.iter_mut().take(limit).zip(text.encode_utf16()) {
+        *slot = ch;
+    }
+}
+
+/// Last known mouse battery, shown in the tray menu.
+pub fn set_battery(percent: u8) {
+    BATTERY_PERCENT.store(percent as i32, Ordering::Relaxed);
+}
+
+/// Shows a native tray notification. Safe to call from any thread.
+pub fn notify(title: &str, body: &str) {
+    let hwnd = TRAY_HWND.load(Ordering::Relaxed);
+    if hwnd == 0 {
+        return;
+    }
+
+    let mut payload = Box::new(NotificationPayload {
+        title: [0; 64],
+        body: [0; 256],
+    });
+    copy_wide(title, &mut payload.title);
+    copy_wide(body, &mut payload.body);
+
+    let ptr = Box::into_raw(payload);
+    let result = unsafe {
+        PostMessageW(
+            Some(HWND(hwnd as *mut std::ffi::c_void)),
+            WM_APP + 2,
+            WPARAM(0),
+            LPARAM(ptr as isize),
+        )
+    };
+    if result.is_err() {
+        unsafe { drop(Box::from_raw(ptr)) };
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub enum TrayEvent {
@@ -97,6 +148,7 @@ unsafe fn run(tx: async_channel::Sender<TrayEvent>) -> windows::core::Result<()>
         None,
     )?;
 
+    TRAY_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
     let hicon = load_tray_icon();
     let taskbar_created = RegisterWindowMessageW(w!("TaskbarCreated"));
 
@@ -136,6 +188,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     let state_ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut TrayState;
 
     if msg == WM_DESTROY {
+        TRAY_HWND.store(0, Ordering::Relaxed);
         if !state_ptr.is_null() {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             let state = Box::from_raw(state_ptr);
@@ -148,6 +201,17 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     if let Some(state) = state_ptr.as_ref() {
         if msg == state.taskbar_created {
             let _ = Shell_NotifyIconW(NIM_ADD, &state.nid);
+            return LRESULT(0);
+        }
+        if msg == WM_APP + 2 {
+            let payload = Box::from_raw(lparam.0 as *mut NotificationPayload);
+            let mut nid = state.nid;
+            nid.uFlags = NIF_INFO;
+            nid.dwInfoFlags = NIIF_WARNING;
+            nid.szInfoTitle = payload.title;
+            nid.szInfo = payload.body;
+            nid.Anonymous.uTimeout = 10_000;
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
             return LRESULT(0);
         }
         if msg == WM_APP + 1 {
@@ -304,7 +368,15 @@ unsafe fn show_menu(hwnd: HWND, state: &TrayState) {
     let Ok(menu) = CreatePopupMenu() else {
         return;
     };
-    let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Open Hive && Ignis"));
+    let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Open HiveIgnis"));
+    let battery = BATTERY_PERCENT.load(Ordering::Relaxed);
+    if battery >= 0 {
+        let text: Vec<u16> = format!("Battery: {battery}%")
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, PCWSTR(text.as_ptr()));
+    }
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
     let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
 

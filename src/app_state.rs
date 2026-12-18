@@ -2,6 +2,7 @@
 //! window to the tray and reopening it keeps every control in sync.
 
 use crate::devices::{
+    battery::{BatteryEvent, BatteryMonitor},
     hive::{self, HiveConfig, HiveEvent, HiveWorker},
     ignis,
 };
@@ -15,8 +16,11 @@ pub struct AppState {
     pub status: String,
     pub hive_online: bool,
     pub hive_status: String,
+    pub battery: Option<u8>,
     hive: HiveWorker,
     _hive_events: Task<()>,
+    _battery: BatteryMonitor,
+    _battery_events: Task<()>,
 }
 
 impl AppState {
@@ -44,6 +48,22 @@ impl AppState {
             }
         });
 
+        let (battery_tx, battery_rx) = async_channel::unbounded::<BatteryEvent>();
+        let battery = BatteryMonitor::start(battery_tx, |percent| {
+            crate::tray::notify(
+                "Ignis battery low",
+                &format!("The mouse battery is at {percent}%. Charge it soon."),
+            );
+        });
+        let _battery_events = cx.spawn(async move |this, cx| {
+            while let Ok(BatteryEvent::Reading(reading)) = battery_rx.recv().await {
+                let _ = this.update(cx, |state, cx| {
+                    state.battery = Some(reading.percent);
+                    cx.notify();
+                });
+            }
+        });
+
         Self {
             settings,
             mouse,
@@ -51,8 +71,11 @@ impl AppState {
             status: "Ready".into(),
             hive_online: false,
             hive_status: "Looking for Hive 75...".into(),
+            battery: None,
             hive,
             _hive_events,
+            _battery: battery,
+            _battery_events,
         }
     }
 

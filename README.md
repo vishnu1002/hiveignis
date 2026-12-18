@@ -7,6 +7,7 @@ The app starts in the notification area. Closing its window leaves it running in
 ## Features
 
 - **Ignis mouse**
+  - Battery percentage in the header and tray menu, with a Windows notification below 20%
   - Six DPI stages with individual stage colours and an active-stage selector
   - Polling rate (125 / 250 / 500 / 1000 Hz), lift-off distance, sleep timer, debounce
   - Move-to-wake and turn-light-off-on-move switches
@@ -31,6 +32,8 @@ The app starts in the notification area. Closing its window leaves it running in
 | Kreo Hive 75 v2 | `258A:010C` (SinoWealth) | HID usage page `0xFF00`, feature report 6 (520 B) |
 
 The 2.4 GHz dongle exposes the same configuration channel as the USB cable. Bluetooth is play-only.
+
+The detailed product and engineering plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Building
 

@@ -1,3 +1,7 @@
+// Keep a console in debug builds for logs, but ship as a GUI app: no terminal
+// window when launched from Explorer or a shortcut.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use gpui_kit::*;
 use hiveignis::app_state::AppState;
 use hiveignis::devices::ignis;
@@ -53,6 +57,17 @@ fn run_cli() -> bool {
     };
 
     let result = match cmd {
+        "--version" => {
+            println!("HiveIgnis {}", env!("CARGO_PKG_VERSION"));
+            return true;
+        }
+        "--help" => {
+            println!("HiveIgnis - Ignis mouse and Hive 75 keyboard control");
+            println!("  --recover-left    map every mouse button to left click");
+            println!("  --reset-mouse     restore DPI/sensor defaults");
+            println!("  --buttons-default send the OEM-calibrated button mapping");
+            return true;
+        }
         "--recover-left" => ignis::recover_left_click().map(|_| {
             println!("Recovery mapping sent: every mouse button now acts as left click.")
         }),
