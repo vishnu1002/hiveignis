@@ -13,6 +13,8 @@ Platform: Windows 10/11
 - 2026-12-18: repository initialized; app renamed **HiveIgnis**; Ignis battery
   query decoded; low-battery policy and tray notification implemented and
   verified end-to-end.
+- 2026-12-18: UI task tracker added at [UI_TASKS.md](UI_TASKS.md); target window
+  size revised to 440 x 640 after reviewing G-Helper.
 
 ---
 
@@ -67,7 +69,9 @@ Non-goals for this iteration:
 
 ## 4. Product shape
 
-- Single window, roughly 560 x 760 (minimum about 460 x 600), centered.
+Detailed task tracking lives in [UI_TASKS.md](UI_TASKS.md).
+
+- Single window, roughly 440 x 640 (minimum about 400 x 520), centered.
 - Dark theme only, no system light mode.
 - Header: app name, mouse and keyboard connection chips, mouse battery chip.
 - Two primary tabs: Mouse and Keyboard.
@@ -118,7 +122,7 @@ Threads:
 - Add `#![windows_subsystem = "windows"]`.
 - In CLI mode, call `AttachConsole(ATTACH_PARENT_PROCESS)` before printing so
   `--recover-left` and `--reset-mouse` still show output in a terminal.
-- Set window bounds to 560 x 760, minimum 460 x 600, centered.
+- Set window bounds to 440 x 640, minimum 400 x 520, centered.
 - Force dark appearance through GPUI Kit's theme API.
 - Replace the permanent sidebar with a top tab bar (Mouse / Keyboard) and a gear
   button. Use the GPUI Kit Tabs/Sidebar primitives where they fit.
@@ -231,7 +235,7 @@ It is device-specific, short and already used throughout the UI.
 | Area | Check |
 | --- | --- |
 | Launch | No console window; tray icon appears |
-| Window | 560 x 760, dark, centered, resizable to minimum |
+| Window | 440 x 640, dark, centered, resizable to minimum |
 | Tray | Close keeps process; tray opens window; Quit exits |
 | Mouse DPI | Drag applies; reset restores stock |
 | Mouse settings | Each row applies without a button |
