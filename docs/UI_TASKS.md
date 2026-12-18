@@ -47,6 +47,8 @@ Based on the G-Helper screenshot:
 | D-005 | Button remapping is deferred; keep the recovery CLI. |
 | D-006 | The Ignis has no RGB, and its OEM software exposes no light settings. |
 | D-007 | The Hive 75 v2 protocol should come from Kreo Kontrol's public JS (`BytechDriver` + `hive75v2` LED map) instead of the assumed OpenRGB map. |
+| D-008 | The app is always a tray app. Left-clicking the tray icon toggles the window: open when closed, focus when in the background, close to tray when already focused. Right-click keeps the menu. |
+| D-009 | Hovering the tray icon shows the Ignis battery in the tooltip, e.g. `HiveIgnis - Ignis battery 79%` (with `(charging)` when the status byte says charging, and `--` when unread). |
 
 ## Task board
 
@@ -90,6 +92,16 @@ Based on the G-Helper screenshot:
 | KB-006 | Per-key view | `[ ]` | P2 | Visual keyboard with the official layout; clicking a key selects it. |
 | KB-007 | Move debug tools | `[ ]` | P2 | Frame read/probe controls move to Diagnostics. |
 
+### Tray and window behaviour
+
+| ID | Task | Status | Priority | Acceptance criteria |
+| --- | --- | --- | --- | --- |
+| TR-001 | Tray click toggles the window | `[ ]` | P0 | Left click: no window opens it; a background window is focused; a focused window closes to the tray. Right click still opens the menu. |
+| TR-002 | Dynamic tray tooltip | `[ ]` | P0 | Tooltip shows `HiveIgnis - Ignis battery 79%`, adds `(charging)` when charging, and shows `--` when unread. |
+| TR-003 | Tooltip refresh path | `[ ]` | P1 | Battery updates from the monitor thread reach the tray thread and call `NIM_MODIFY` with `NIF_TIP`; no busy polling. |
+| TR-004 | Tooltip length safety | `[ ]` | P2 | Text is truncated to the 128 UTF-16 `szTip` buffer without panicking. |
+| TR-005 | Tray remains after window close | `[x]` | P0 | Closing the window keeps the process and tray icon alive; the next click reopens it. |
+
 ### Shared / quality
 
 | ID | Task | Status | Priority | Acceptance criteria |
@@ -99,7 +111,7 @@ Based on the G-Helper screenshot:
 | Q-003 | Error states | `[ ]` | P1 | HID failures appear as short human-readable messages, not raw errors. |
 | Q-004 | Keyboard focus and labels | `[ ]` | P2 | Tab order is sensible; icon-only buttons have accessibility labels and tooltips. |
 | Q-005 | Settings persistence | `[x]` | P1 | All controls persist to `%APPDATA%\HiveIgnis\settings.json`. |
-| Q-006 | Tray lifecycle | `[x]` | P0 | Close keeps the process; tray opens the window; Quit exits; icon follows the taskbar theme. |
+| Q-006 | Tray lifecycle | `[~]` | P0 | Close keeps the process; left click toggles the window; hover shows battery; Quit exits; icon follows the taskbar theme. |
 | Q-007 | Single instance | `[x]` | P0 | A second launch exits without creating a second tray icon. |
 | Q-008 | Start minimized option | `[x]` | P2 | Setting starts the app with no window. |
 | Q-009 | Bacon/cargo-watch dev loop | `[ ]` | P2 | `bacon` config rebuilds and restarts on save. |
@@ -130,5 +142,7 @@ Based on the G-Helper screenshot:
 - [ ] Battery chip and low-battery notification still work.
 - [ ] Keyboard uses the official LED map.
 - [ ] Tray close/reopen/quit still works.
+- [ ] Left-click toggles the window; a background window is focused before closing.
+- [ ] Hovering the tray icon shows the battery percentage and updates after a poll.
 - [ ] `cargo fmt`, `cargo clippy --all-targets`, `cargo test`.
 - [ ] Screenshots of Mouse, Keyboard, Settings and Diagnostics at target size.

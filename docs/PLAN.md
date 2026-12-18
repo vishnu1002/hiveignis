@@ -76,7 +76,8 @@ Detailed task tracking lives in [UI_TASKS.md](UI_TASKS.md).
 - Header: app name, mouse and keyboard connection chips, mouse battery chip.
 - Two primary tabs: Mouse and Keyboard.
 - Gear menu: Settings, Diagnostics, About, Quit.
-- Tray icon: Open, battery status, Quit.
+- Tray icon: left click toggles the window, hover shows the Ignis battery,
+  right click opens the menu (Open, battery status, Quit).
 - Status line for the last action or error.
 - All destructive or experimental actions are clearly marked and reversible.
 
@@ -213,6 +214,10 @@ Implementation:
    - If we want modern toast notifications later, add a Start-menu shortcut with
      an AppUserModelID and use Windows toast APIs.
 4. Tray menu shows "Battery: 18%" and a "Re-arm low battery alert" item.
+5. Tray tooltip shows the battery while hovering, e.g.
+   "HiveIgnis - Ignis battery 79%" (with "(charging)" when charging).
+6. Left-clicking the tray icon toggles the window: open when closed, focus
+   when in the background, close to tray when already focused.
 
 Acceptance: unplugging/charging updates the chip; crossing 20% shows exactly one
 notification; recovering above 25% re-arms it.
@@ -236,7 +241,7 @@ It is device-specific, short and already used throughout the UI.
 | --- | --- |
 | Launch | No console window; tray icon appears |
 | Window | 440 x 640, dark, centered, resizable to minimum |
-| Tray | Close keeps process; tray opens window; Quit exits |
+| Tray | Close keeps process; click toggles window; hover shows battery; Quit exits |
 | Mouse DPI | Drag applies; reset restores stock |
 | Mouse settings | Each row applies without a button |
 | Battery | Chip updates; one notification under 20%; re-arm above 25% |
