@@ -6,9 +6,14 @@ use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 use hiveignis::app_state::AppState;
 use hiveignis::devices::ignis;
-use hiveignis::settings::MouseSettings;
+use hiveignis::settings::{MouseSettings, SavedWindowBounds};
 use hiveignis::tray::{self, TrayEvent};
 use hiveignis::ui::Workspace;
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, SendMessageW, ICON_BIG, ICON_SMALL, WM_SETICON,
+};
 
 fn main() {
     if run_cli() {
@@ -94,7 +99,11 @@ fn toggle_main_window(state: Entity<AppState>, cx: &mut App) {
             .map(|active| active.window_id() == handle.window_id())
             .unwrap_or(false);
         if focused {
-            let _ = handle.update(cx, |_, window, _| window.remove_window());
+            let state_for_bounds = state.clone();
+            let _ = handle.update(cx, |_, window, cx| {
+                save_window_bounds(&state_for_bounds, window, cx);
+                window.remove_window();
+            });
         } else {
             let _ = handle.update(cx, |_, window, _| window.activate_window());
         }
@@ -109,15 +118,93 @@ fn open_main_window(state: Entity<AppState>, cx: &mut App) {
         return;
     }
 
+    let bounds = {
+        let app_state = state.read(cx);
+        main_window_bounds(app_state, cx)
+    };
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::centered(None, size(px(440.), px(640.)), cx)),
+        window_bounds: Some(bounds),
         window_min_size: Some(size(px(400.), px(520.))),
+        is_resizable: false,
+        is_minimizable: false,
         ..Default::default()
     };
 
     open_window(options, cx, move |window, cx| {
         window.set_window_title("HiveIgnis");
+
+        let state_for_close = state.clone();
+        window.on_window_should_close(cx, move |window, cx| {
+            save_window_bounds(&state_for_close, window, cx);
+            true
+        });
+
+        set_window_icon();
+
         cx.new(|cx| Workspace::new(state.clone(), window, cx))
     })
     .detach_and_log_err(cx);
+}
+
+/// Restores the last window position, clamped to the primary display.
+fn main_window_bounds(state: &AppState, cx: &App) -> WindowBounds {
+    if let Some(b) = state.settings.app.window_bounds {
+        if b.width >= 400.0 && b.height >= 520.0 {
+            let (mut x, mut y) = (b.x, b.y);
+            if let Some(display) = cx.primary_display() {
+                let area = display.visible_bounds();
+                let ax = area.origin.x.as_f32();
+                let ay = area.origin.y.as_f32();
+                let aw = area.size.width.as_f32();
+                let ah = area.size.height.as_f32();
+                x = x.clamp(ax, (ax + aw - b.width).max(ax));
+                y = y.clamp(ay, (ay + ah - b.height).max(ay));
+            }
+            return WindowBounds::Windowed(Bounds {
+                origin: point(px(x), px(y)),
+                size: size(px(b.width), px(b.height)),
+            });
+        }
+    }
+    WindowBounds::centered(None, size(px(440.), px(640.)), cx)
+}
+
+fn save_window_bounds(state: &Entity<AppState>, window: &Window, cx: &mut App) {
+    let b = window.bounds();
+    let saved = SavedWindowBounds {
+        x: b.origin.x.as_f32(),
+        y: b.origin.y.as_f32(),
+        width: b.size.width.as_f32(),
+        height: b.size.height.as_f32(),
+    };
+    state.update(cx, |s, cx| {
+        s.settings.app.window_bounds = Some(saved);
+        s.save();
+        cx.notify();
+    });
+}
+
+/// Gives the GPUI window the same icon as the tray.
+fn set_window_icon() {
+    unsafe {
+        let Ok(hwnd) = FindWindowW(PCWSTR::null(), w!("HiveIgnis")) else {
+            return;
+        };
+        let icon = tray::app_icon();
+        if icon.0.is_null() {
+            return;
+        }
+        let _ = SendMessageW(
+            hwnd,
+            WM_SETICON,
+            Some(WPARAM(ICON_SMALL as usize)),
+            Some(LPARAM(icon.0 as isize)),
+        );
+        let _ = SendMessageW(
+            hwnd,
+            WM_SETICON,
+            Some(WPARAM(ICON_BIG as usize)),
+            Some(LPARAM(icon.0 as isize)),
+        );
+    }
 }

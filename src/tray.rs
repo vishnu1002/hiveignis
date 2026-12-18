@@ -72,6 +72,11 @@ fn battery_tooltip() -> String {
     }
 }
 
+/// The taskbar-appropriate application icon.
+pub fn app_icon() -> HICON {
+    unsafe { load_tray_icon() }
+}
+
 /// Shows a native tray notification. Safe to call from any thread.
 pub fn notify(title: &str, body: &str) {
     let hwnd = TRAY_HWND.load(Ordering::Relaxed);

@@ -332,6 +332,7 @@ impl Workspace {
             .child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .child(
                         Button::new("read-frame")
                             .small()

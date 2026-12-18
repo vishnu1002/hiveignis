@@ -113,24 +113,20 @@ impl KeyboardSettings {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
     pub start_minimized: bool,
     pub run_at_login: bool,
-    pub window_width: f32,
-    pub window_height: f32,
+    pub window_bounds: Option<SavedWindowBounds>,
 }
 
-impl Default for AppSettings {
-    fn default() -> Self {
-        Self {
-            start_minimized: false,
-            run_at_login: false,
-            window_width: 1080.0,
-            window_height: 720.0,
-        }
-    }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct SavedWindowBounds {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 pub fn config_dir() -> PathBuf {

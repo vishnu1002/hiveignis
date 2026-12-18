@@ -43,6 +43,10 @@ Based on the G-Helper screenshot:
   reset icon, auto-applying performance rows, button remap hidden from the page.
 - 2026-12-18: tray left click now toggles the window; hover tooltip shows the
   Ignis battery percentage (with charging state).
+- 2026-12-18: window chrome trimmed to a close button only; app icon embedded
+  in the exe and applied to the window/taskbar; window position is restored
+  after closing to the tray; keyboard lighting-channel buttons wrap in the
+  compact window.
 - Remaining: Kreo Kontrol BytechDriver + official LED map, and hardware
   verification of the DPI drag path.
 
