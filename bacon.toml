@@ -1,0 +1,13 @@
+default_job = "check"
+
+[jobs.check]
+command = ["cargo", "check", "--all-targets"]
+need_stdout = false
+
+[jobs.run]
+command = ["cargo", "run"]
+need_stdout = true
+
+[jobs.test]
+command = ["cargo", "test", "--lib"]
+need_stdout = true

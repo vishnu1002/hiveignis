@@ -124,7 +124,7 @@ Based on the G-Helper screenshot:
 | Q-006 | Tray lifecycle | `[x]` | P0 | Close keeps the process; left click toggles the window; hover shows battery; Quit exits; icon follows the taskbar theme. |
 | Q-007 | Single instance | `[x]` | P0 | A second launch exits without creating a second tray icon. |
 | Q-008 | Start minimized option | `[x]` | P2 | Setting starts the app with no window. |
-| Q-009 | Bacon/cargo-watch dev loop | `[ ]` | P2 | `bacon` config rebuilds and restarts on save. |
+| Q-009 | Bacon/cargo-watch dev loop | `[~]` | P2 | `bacon.toml` added with check/run/test jobs; install and verify locally. |
 | Q-010 | Screenshot review | `[~]` | P1 | Every page checked at 440 x 640 against the reference before release. |
 
 ## Component shortlist (GPUI Kit)

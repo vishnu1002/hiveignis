@@ -57,6 +57,18 @@ Run it in development with:
 cargo run
 ```
 
+## Development loop
+
+Rust has no React-style hot reload for compiled UI code. Use
+[bacon](https://dystroy.org/bacon/) to rebuild on save:
+
+```powershell
+cargo install bacon
+bacon          # cargo check
+bacon run      # rebuild and restart the app
+bacon test     # unit tests
+```
+
 ## Configuration and data
 
 - Settings: `%APPDATA%\HiveIgnis\settings.json`
