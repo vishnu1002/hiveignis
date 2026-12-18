@@ -491,10 +491,18 @@ impl Render for Workspace {
                 _ => self.view_keyboard(cx).into_any_element(),
             },
         };
+        let backdrop = self.state.read(cx).settings.app.backdrop;
+        let background = if backdrop.is_translucent() {
+            // Let the Mica material show through while keeping text readable.
+            cx.theme().background.opacity(0.55)
+        } else {
+            cx.theme().background
+        };
+
         v_flex()
             .relative()
             .size_full()
-            .bg(cx.theme().background)
+            .bg(background)
             .text_color(cx.theme().foreground)
             .child(self.header(cx))
             .child(self.nav_bar(cx))

@@ -47,6 +47,10 @@ Based on the G-Helper screenshot:
   in the exe and applied to the window/taskbar; window position is restored
   after closing to the tray; keyboard lighting-channel buttons wrap in the
   compact window.
+- 2026-12-18: added the Solid / Mica / Mica Alt window backdrop setting; the
+  shell becomes translucent when a Mica material is selected and the change
+  applies live. Embedded the white icon as the executable icon so the taskbar
+  shows the white mark.
 - Remaining: Kreo Kontrol BytechDriver + official LED map, and hardware
   verification of the DPI drag path.
 

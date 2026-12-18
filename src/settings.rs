@@ -1,6 +1,7 @@
 //! Persisted application settings (`%APPDATA%\HiveIgnis\settings.json`).
 
 use crate::color::{hex_to_rgb, mix, Rgb};
+use gpui_kit::WindowBackgroundAppearance;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -119,6 +120,38 @@ pub struct AppSettings {
     pub start_minimized: bool,
     pub run_at_login: bool,
     pub window_bounds: Option<SavedWindowBounds>,
+    pub backdrop: Backdrop,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Backdrop {
+    #[default]
+    Solid,
+    Mica,
+    MicaAlt,
+}
+
+impl Backdrop {
+    pub fn label(self) -> &'static str {
+        match self {
+            Backdrop::Solid => "Solid",
+            Backdrop::Mica => "Mica",
+            Backdrop::MicaAlt => "Mica Alt",
+        }
+    }
+
+    pub fn appearance(self) -> WindowBackgroundAppearance {
+        match self {
+            Backdrop::Solid => WindowBackgroundAppearance::Opaque,
+            Backdrop::Mica => WindowBackgroundAppearance::MicaBackdrop,
+            Backdrop::MicaAlt => WindowBackgroundAppearance::MicaAltBackdrop,
+        }
+    }
+
+    pub fn is_translucent(self) -> bool {
+        !matches!(self, Backdrop::Solid)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
