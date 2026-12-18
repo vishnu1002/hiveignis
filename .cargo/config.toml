@@ -1,0 +1,13 @@
+# Machine-local GNU toolchain used because this PC has no MSVC / Windows SDK.
+# Delete this file to build with the default MSVC toolchain.
+[build]
+target = "x86_64-pc-windows-gnu"
+
+[target.x86_64-pc-windows-gnu]
+linker = "D:/Workspace/DEV/mousekeyboard/.tools/winlibs/mingw64/bin/x86_64-w64-mingw32-gcc.exe"
+
+[env]
+GPUI_SHADERS_DIR = "D:/Workspace/DEV/mousekeyboard/.tools/gpui-shaders"
+CC = "D:/Workspace/DEV/mousekeyboard/.tools/winlibs/mingw64/bin/x86_64-w64-mingw32-gcc.exe"
+CXX = "D:/Workspace/DEV/mousekeyboard/.tools/winlibs/mingw64/bin/x86_64-w64-mingw32-g++.exe"
+AR = "D:/Workspace/DEV/mousekeyboard/.tools/winlibs/mingw64/bin/ar.exe"
