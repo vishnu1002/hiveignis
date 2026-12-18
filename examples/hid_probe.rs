@@ -61,7 +61,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let before = read_frame(&dev);
-    println!("hive before: {:02X?}", before.as_ref().map(|b| &b[..24.min(b.len())]));
+    println!(
+        "hive before: {:02X?}",
+        before.as_ref().map(|b| &b[..24.min(b.len())])
+    );
 
     let mut buf = vec![0u8; 520];
     buf[0] = 0x06;
@@ -76,12 +79,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     sleep(Duration::from_millis(200));
 
     let after = read_frame(&dev);
-    println!("hive after:  {:02X?}", after.as_ref().map(|b| &b[..24.min(b.len())]));
-    let nonzero = after.as_ref().map(|b| b.iter().skip(8).filter(|v| **v != 0).count()).unwrap_or(0);
+    println!(
+        "hive after:  {:02X?}",
+        after.as_ref().map(|b| &b[..24.min(b.len())])
+    );
+    let nonzero = after
+        .as_ref()
+        .map(|b| b.iter().skip(8).filter(|v| **v != 0).count())
+        .unwrap_or(0);
     println!("hive nonzero color bytes after write: {nonzero}");
 
     sleep(Duration::from_secs(2));
     let later = read_frame(&dev);
-    println!("hive later:  {:02X?}", later.as_ref().map(|b| &b[..24.min(b.len())]));
+    println!(
+        "hive later:  {:02X?}",
+        later.as_ref().map(|b| &b[..24.min(b.len())])
+    );
     Ok(())
 }

@@ -36,6 +36,16 @@ Based on the G-Helper screenshot:
 - Spacing: 12 px page padding, 8 px section gaps.
 - No permanent sidebar.
 
+## Progress log
+
+- 2026-12-18: compact 440 x 640 shell, dark-only theme, two tabs, gear dialog,
+  header battery icon, logarithmic DPI slider with debounced auto-apply and a
+  reset icon, auto-applying performance rows, button remap hidden from the page.
+- 2026-12-18: tray left click now toggles the window; hover tooltip shows the
+  Ignis battery percentage (with charging state).
+- Remaining: Kreo Kontrol BytechDriver + official LED map, and hardware
+  verification of the DPI drag path.
+
 ## Decisions
 
 | ID | Decision |
@@ -56,27 +66,27 @@ Based on the G-Helper screenshot:
 
 | ID | Task | Status | Priority | Acceptance criteria |
 | --- | --- | --- | --- | --- |
-| UI-001 | Compact window bounds | `[ ]` | P0 | Default 440 x 640, minimum 400 x 520, centered, resizable, verified at 100% and 125% scaling. |
-| UI-002 | Dark theme only | `[ ]` | P0 | Force dark appearance at startup; no light-mode colours anywhere; all pages checked. |
-| UI-003 | Two-tab shell | `[ ]` | P0 | Mouse and Keyboard as the only primary tabs; no permanent sidebar. |
-| UI-004 | Gear menu | `[ ]` | P0 | Gear opens Settings, Diagnostics, About and Quit; closing the menu returns focus to the previous tab. |
-| UI-005 | Compact header | `[ ]` | P1 | App name, mouse/keyboard status, battery chip and gear fit on two lines at 440 px. |
-| UI-006 | Footer status bar | `[ ]` | P1 | Last action/error on the left, version on the right; fixed to the bottom. |
-| UI-007 | Typography and spacing scale | `[ ]` | P1 | 12-13 px body, 11 px captions, 12 px page padding, 8 px section gap, documented in code. |
-| UI-008 | Scroll behaviour | `[ ]` | P1 | Long pages scroll inside the content area with a visible scrollbar; header/footer stay fixed. |
+| UI-001 | Compact window bounds | `[x]` | P0 | Default 440 x 640, minimum 400 x 520, centered, resizable, verified at 100% and 125% scaling. |
+| UI-002 | Dark theme only | `[x]` | P0 | Force dark appearance at startup; no light-mode colours anywhere; all pages checked. |
+| UI-003 | Two-tab shell | `[x]` | P0 | Mouse and Keyboard as the only primary tabs; no permanent sidebar. |
+| UI-004 | Gear menu | `[x]` | P0 | Gear opens Settings, Diagnostics, About and Quit; closing the menu returns focus to the previous tab. |
+| UI-005 | Compact header | `[~]` | P1 | App name, mouse/keyboard status, battery chip and gear fit on two lines at 440 px. |
+| UI-006 | Footer status bar | `[x]` | P1 | Last action/error on the left, version on the right; fixed to the bottom. |
+| UI-007 | Typography and spacing scale | `[~]` | P1 | 12-13 px body, 11 px captions, 12 px page padding, 8 px section gap, documented in code. |
+| UI-008 | Scroll behaviour | `[x]` | P1 | Long pages scroll inside the content area with a visible scrollbar; header/footer stay fixed. |
 
 ### Mouse tab
 
 | ID | Task | Status | Priority | Acceptance criteria |
 | --- | --- | --- | --- | --- |
-| MS-001 | Single DPI slider | `[ ]` | P0 | One drag slider for the active DPI, step markers at 400/800/1600/3200/6400/12000/24000, live value shown. |
-| MS-002 | Auto-apply DPI | `[ ]` | P0 | Dragging writes the DPI frame after a ~120 ms debounce; no Apply button. |
-| MS-003 | DPI reset icon | `[ ]` | P0 | Icon button restores factory stages 400/800/1600/3200/6400/12000 with active stage 1600. |
-| MS-004 | Remove stage colours | `[ ]` | P0 | No colour dots, no palette, no per-stage colour editing on the mouse page. |
-| MS-005 | Remove Apply buttons | `[ ]` | P0 | Polling, LOD, sleep, debounce and wake switches write immediately and show a short status. |
-| MS-006 | Clean sensor/performance section | `[ ]` | P1 | Rows match the G-Helper density: label left, control right, one divider between groups. |
+| MS-001 | Single DPI slider | `[x]` | P0 | One drag slider for the active DPI, step markers at 400/800/1600/3200/6400/12000/24000, live value shown. |
+| MS-002 | Auto-apply DPI | `[x]` | P0 | Dragging writes the DPI frame after a ~120 ms debounce; no Apply button. |
+| MS-003 | DPI reset icon | `[x]` | P0 | Icon button restores factory stages 400/800/1600/3200/6400/12000 with active stage 1600. |
+| MS-004 | Remove stage colours | `[x]` | P0 | No colour dots, no palette, no per-stage colour editing on the mouse page. |
+| MS-005 | Remove Apply buttons | `[x]` | P0 | Polling, LOD, sleep, debounce and wake switches write immediately and show a short status. |
+| MS-006 | Clean sensor/performance section | `[x]` | P1 | Rows match the G-Helper density: label left, control right, one divider between groups. |
 | MS-007 | Remove mouse lighting UI | `[-]` | P0 | Not applicable: the Ignis has no LED and the OEM app has no light settings for it. |
-| MS-008 | Hide button remap | `[ ]` | P1 | Mouse page has no remap section; `--recover-left` and `--reset-mouse` remain documented. |
+| MS-008 | Hide button remap | `[x]` | P1 | Mouse page has no remap section; `--recover-left` and `--reset-mouse` remain documented. |
 | MS-009 | Battery chip | `[x]` | P0 | Header and tray menu show the Ignis percentage; charging hint respected. |
 | MS-010 | Low battery notification | `[x]` | P0 | One Windows notification below 20%, re-armed above 25%, works with the window closed. |
 
@@ -96,10 +106,10 @@ Based on the G-Helper screenshot:
 
 | ID | Task | Status | Priority | Acceptance criteria |
 | --- | --- | --- | --- | --- |
-| TR-001 | Tray click toggles the window | `[ ]` | P0 | Left click: no window opens it; a background window is focused; a focused window closes to the tray. Right click still opens the menu. |
-| TR-002 | Dynamic tray tooltip | `[ ]` | P0 | Tooltip shows `HiveIgnis - Ignis battery 79%`, adds `(charging)` when charging, and shows `--` when unread. |
-| TR-003 | Tooltip refresh path | `[ ]` | P1 | Battery updates from the monitor thread reach the tray thread and call `NIM_MODIFY` with `NIF_TIP`; no busy polling. |
-| TR-004 | Tooltip length safety | `[ ]` | P2 | Text is truncated to the 128 UTF-16 `szTip` buffer without panicking. |
+| TR-001 | Tray click toggles the window | `[x]` | P0 | Left click: no window opens it; a background window is focused; a focused window closes to the tray. Right click still opens the menu. |
+| TR-002 | Dynamic tray tooltip | `[x]` | P0 | Tooltip shows `HiveIgnis - Ignis battery 79%`, adds `(charging)` when charging, and shows `--` when unread. |
+| TR-003 | Tooltip refresh path | `[x]` | P1 | Battery updates from the monitor thread reach the tray thread and call `NIM_MODIFY` with `NIF_TIP`; no busy polling. |
+| TR-004 | Tooltip length safety | `[x]` | P2 | Text is truncated to the 128 UTF-16 `szTip` buffer without panicking. |
 | TR-005 | Tray remains after window close | `[x]` | P0 | Closing the window keeps the process and tray icon alive; the next click reopens it. |
 
 ### Shared / quality
@@ -111,11 +121,11 @@ Based on the G-Helper screenshot:
 | Q-003 | Error states | `[ ]` | P1 | HID failures appear as short human-readable messages, not raw errors. |
 | Q-004 | Keyboard focus and labels | `[ ]` | P2 | Tab order is sensible; icon-only buttons have accessibility labels and tooltips. |
 | Q-005 | Settings persistence | `[x]` | P1 | All controls persist to `%APPDATA%\HiveIgnis\settings.json`. |
-| Q-006 | Tray lifecycle | `[~]` | P0 | Close keeps the process; left click toggles the window; hover shows battery; Quit exits; icon follows the taskbar theme. |
+| Q-006 | Tray lifecycle | `[x]` | P0 | Close keeps the process; left click toggles the window; hover shows battery; Quit exits; icon follows the taskbar theme. |
 | Q-007 | Single instance | `[x]` | P0 | A second launch exits without creating a second tray icon. |
 | Q-008 | Start minimized option | `[x]` | P2 | Setting starts the app with no window. |
 | Q-009 | Bacon/cargo-watch dev loop | `[ ]` | P2 | `bacon` config rebuilds and restarts on save. |
-| Q-010 | Screenshot review | `[ ]` | P1 | Every page checked at 440 x 640 against the reference before release. |
+| Q-010 | Screenshot review | `[~]` | P1 | Every page checked at 440 x 640 against the reference before release. |
 
 ## Component shortlist (GPUI Kit)
 
@@ -134,15 +144,15 @@ Based on the G-Helper screenshot:
 
 ## Verification checklist
 
-- [ ] Window is 440 x 640 by default and never smaller than 400 x 520.
-- [ ] Dark mode only.
+- [x] Window is 440 x 640 by default and never smaller than 400 x 520.
+- [x] Dark mode only.
 - [ ] Mouse DPI drag applies without a button.
 - [ ] DPI reset restores the stock ladder.
 - [ ] Sensor rows apply on change.
-- [ ] Battery chip and low-battery notification still work.
+- [x] Battery chip and low-battery notification still work.
 - [ ] Keyboard uses the official LED map.
-- [ ] Tray close/reopen/quit still works.
-- [ ] Left-click toggles the window; a background window is focused before closing.
-- [ ] Hovering the tray icon shows the battery percentage and updates after a poll.
+- [x] Tray close/reopen/quit still works.
+- [x] Left-click toggles the window; a background window is focused before closing.
+- [x] Hovering the tray icon shows the battery percentage and updates after a poll.
 - [ ] `cargo fmt`, `cargo clippy --all-targets`, `cargo test`.
 - [ ] Screenshots of Mouse, Keyboard, Settings and Diagnostics at target size.

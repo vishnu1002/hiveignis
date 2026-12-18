@@ -345,14 +345,20 @@ fn run_worker(
                 if api.is_none() {
                     match HidApi::new() {
                         Ok(a) => api = Some(a),
-                        Err(e) => report_status(false, format!("HID init: {e}"), &mut last_connected),
+                        Err(e) => {
+                            report_status(false, format!("HID init: {e}"), &mut last_connected)
+                        }
                     }
                 }
                 if let Some(a) = api.as_ref() {
                     match open(a) {
                         Ok(d) => {
                             dev = Some(d);
-                            report_status(true, "Hive 75 lighting connected".into(), &mut last_connected);
+                            report_status(
+                                true,
+                                "Hive 75 lighting connected".into(),
+                                &mut last_connected,
+                            );
                         }
                         Err(e) => report_status(false, e, &mut last_connected),
                     }
@@ -368,7 +374,11 @@ fn run_worker(
                     }
                     Err(e) => {
                         dev = None;
-                        report_status(false, format!("Hive write failed: {e}"), &mut last_connected);
+                        report_status(
+                            false,
+                            format!("Hive write failed: {e}"),
+                            &mut last_connected,
+                        );
                     }
                 }
             }

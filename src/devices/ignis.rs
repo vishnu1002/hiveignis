@@ -255,7 +255,12 @@ pub fn lod_frame(mm: u8) -> [u8; 32] {
     build_frame(GROUP_LOD, REG_LOD, &[mm.clamp(1, 2)])
 }
 
-pub fn settings_frame(sleep_min: u8, move_to_wake: bool, move_close_light: bool, debounce_ms: u8) -> [u8; 32] {
+pub fn settings_frame(
+    sleep_min: u8,
+    move_to_wake: bool,
+    move_close_light: bool,
+    debounce_ms: u8,
+) -> [u8; 32] {
     build_frame(
         GROUP_SETTINGS,
         REG_SETTINGS,
@@ -347,7 +352,9 @@ mod tests {
 
     #[test]
     fn dpi_ladder_roundtrips() {
-        for dpi in [50u16, 400, 800, 1600, 3200, 6400, 10000, 12000, 13000, 24000] {
+        for dpi in [
+            50u16, 400, 800, 1600, 3200, 6400, 10000, 12000, 13000, 24000,
+        ] {
             let raw = dpi_to_raw(dpi);
             assert_eq!(raw_to_dpi(raw), snap_dpi(dpi), "dpi {dpi} raw {raw}");
         }

@@ -34,7 +34,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             f[3] = 0x02;
             f
         }),
-        ("group 01 page 00", ignis::build_frame(0x01, 0x00, &[0x00, 0x00])),
+        (
+            "group 01 page 00",
+            ignis::build_frame(0x01, 0x00, &[0x00, 0x00]),
+        ),
     ];
 
     for (label, frame) in candidates {

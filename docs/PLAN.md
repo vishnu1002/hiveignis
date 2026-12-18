@@ -215,7 +215,7 @@ Implementation:
      an AppUserModelID and use Windows toast APIs.
 4. Tray menu shows "Battery: 18%" and a "Re-arm low battery alert" item.
 5. Tray tooltip shows the battery while hovering, e.g.
-   "HiveIgnis - Ignis battery 79%" (with "(charging)" when charging).
+   "Cosmic Byte Ignis 79%" (with "(charging)" when charging).
 6. Left-clicking the tray icon toggles the window: open when closed, focus
    when in the background, close to tray when already focused.
 

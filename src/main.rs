@@ -2,6 +2,7 @@
 // window when launched from Explorer or a shortcut.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 use hiveignis::app_state::AppState;
 use hiveignis::devices::ignis;
@@ -24,29 +25,29 @@ fn main() {
 
     let (tray_tx, tray_rx) = async_channel::unbounded::<TrayEvent>();
 
-    application()
-        .with_assets(assets::Assets)
-        .run(move |cx| {
-            init(cx);
-            // Closing the settings window must leave the tray app running.
-            cx.set_quit_mode(QuitMode::Explicit);
-            tray::start(tray_tx.clone());
+    application().with_assets(assets::Assets).run(move |cx| {
+        init(cx);
+        // The product is dark-only, independent of the Windows theme.
+        Theme::change(ThemeMode::Dark, None, cx);
+        // Closing the settings window must leave the tray app running.
+        cx.set_quit_mode(QuitMode::Explicit);
+        tray::start(tray_tx.clone());
 
-            let state = cx.new(AppState::new);
-            if !state.read(cx).settings.app.start_minimized {
-                open_main_window(state.clone(), cx);
-            }
+        let state = cx.new(AppState::new);
+        if !state.read(cx).settings.app.start_minimized {
+            open_main_window(state.clone(), cx);
+        }
 
-            cx.spawn(async move |cx| {
-                while let Ok(event) = tray_rx.recv().await {
-                    match event {
-                        TrayEvent::Show => cx.update(|cx| open_main_window(state.clone(), cx)),
-                        TrayEvent::Quit => cx.update(|cx| cx.quit()),
-                    }
+        cx.spawn(async move |cx| {
+            while let Ok(event) = tray_rx.recv().await {
+                match event {
+                    TrayEvent::Show => cx.update(|cx| toggle_main_window(state.clone(), cx)),
+                    TrayEvent::Quit => cx.update(|cx| cx.quit()),
                 }
-            })
-            .detach();
-        });
+            }
+        })
+        .detach();
+    });
 }
 
 /// Small headless commands for recovery and scripting.
@@ -68,9 +69,8 @@ fn run_cli() -> bool {
             println!("  --buttons-default send the OEM-calibrated button mapping");
             return true;
         }
-        "--recover-left" => ignis::recover_left_click().map(|_| {
-            println!("Recovery mapping sent: every mouse button now acts as left click.")
-        }),
+        "--recover-left" => ignis::recover_left_click()
+            .map(|_| println!("Recovery mapping sent: every mouse button now acts as left click.")),
         "--reset-mouse" => ignis::apply_settings(&MouseSettings::default())
             .map(|_| println!("Mouse DPI/sensor settings restored to defaults.")),
         "--buttons-default" => ignis::apply_buttons(&MouseSettings::default())
@@ -85,6 +85,24 @@ fn run_cli() -> bool {
     true
 }
 
+/// Tray click behavior: open when closed, focus when in the background,
+/// close back to the tray when the window is already focused.
+fn toggle_main_window(state: Entity<AppState>, cx: &mut App) {
+    if let Some(handle) = cx.windows().first().cloned() {
+        let focused = cx
+            .active_window()
+            .map(|active| active.window_id() == handle.window_id())
+            .unwrap_or(false);
+        if focused {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
+        } else {
+            let _ = handle.update(cx, |_, window, _| window.activate_window());
+        }
+        return;
+    }
+    open_main_window(state, cx);
+}
+
 fn open_main_window(state: Entity<AppState>, cx: &mut App) {
     if let Some(handle) = cx.windows().first().cloned() {
         let _ = handle.update(cx, |_, window, _| window.activate_window());
@@ -92,12 +110,8 @@ fn open_main_window(state: Entity<AppState>, cx: &mut App) {
     }
 
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::centered(
-            None,
-            size(px(1100.), px(760.)),
-            cx,
-        )),
-        window_min_size: Some(size(px(900.), px(600.))),
+        window_bounds: Some(WindowBounds::centered(None, size(px(440.), px(640.)), cx)),
+        window_min_size: Some(size(px(400.), px(520.))),
         ..Default::default()
     };
 

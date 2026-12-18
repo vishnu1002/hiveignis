@@ -3,34 +3,33 @@
 //! A hidden window and its Win32 message loop live on a dedicated thread. The
 //! menu sends [`TrayEvent`]s to the GPUI side over an async channel.
 
+use std::os::windows::ffi::OsStrExt;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, Ordering};
 use std::thread;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, LPARAM, LRESULT, WPARAM, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HWND,
-    POINT,
+    GetLastError, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_WARNING, NIM_ADD,
-    NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_WARNING, NIM_ADD, NIM_DELETE,
+    NIM_MODIFY, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
-    DispatchMessageW, GetCursorPos, GetMessageW, GetWindowLongPtrW, LoadIconW, LoadImageW,
-    PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    GetCursorPos, GetMessageW, GetWindowLongPtrW, LoadIconW, LoadImageW, PostMessageW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
     SetWindowLongPtrW, TrackPopupMenu, TranslateMessage, GWLP_USERDATA, HICON, IDI_APPLICATION,
     IMAGE_ICON, LR_LOADFROMFILE, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN,
-    TPM_RETURNCMD, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONUP,
-    WM_NULL, WM_RBUTTONUP, WNDCLASSW,
+    TPM_LEFTALIGN, TPM_RETURNCMD, WM_APP, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
+    WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW,
 };
-use std::os::windows::ffi::OsStrExt;
-use std::sync::atomic::{AtomicI32, AtomicIsize, Ordering};
 
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 static BATTERY_PERCENT: AtomicI32 = AtomicI32::new(-1);
+static BATTERY_CHARGING: AtomicBool = AtomicBool::new(false);
 
 struct NotificationPayload {
     title: [u16; 64],
@@ -44,9 +43,33 @@ fn copy_wide(text: &str, dst: &mut [u16]) {
     }
 }
 
-/// Last known mouse battery, shown in the tray menu.
-pub fn set_battery(percent: u8) {
+/// Last known mouse battery, shown in the tray menu and hover tooltip.
+pub fn set_battery(percent: u8, charging: bool) {
     BATTERY_PERCENT.store(percent as i32, Ordering::Relaxed);
+    BATTERY_CHARGING.store(charging, Ordering::Relaxed);
+    let hwnd = TRAY_HWND.load(Ordering::Relaxed);
+    if hwnd != 0 {
+        unsafe {
+            let _ = PostMessageW(
+                Some(HWND(hwnd as *mut std::ffi::c_void)),
+                WM_APP + 3,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+    }
+}
+
+fn battery_tooltip() -> String {
+    let percent = BATTERY_PERCENT.load(Ordering::Relaxed);
+    if percent < 0 {
+        return "HiveIgnis".into();
+    }
+    if BATTERY_CHARGING.load(Ordering::Relaxed) {
+        format!("HiveIgnis - Ignis battery {percent}% (charging)")
+    } else {
+        format!("HiveIgnis - Ignis battery {percent}%")
+    }
 }
 
 /// Shows a native tray notification. Safe to call from any thread.
@@ -163,7 +186,8 @@ unsafe fn run(tx: async_channel::Sender<TrayEvent>) -> windows::core::Result<()>
         hIcon: hicon,
         ..Default::default()
     };
-    let tip: Vec<u16> = "HiveIgnis\0".encode_utf16().collect();
+    let tip_text = battery_tooltip();
+    let tip: Vec<u16> = tip_text.encode_utf16().chain(Some(0)).collect();
     let tip_len = tip.len().min(nid.szTip.len());
     nid.szTip[..tip_len].copy_from_slice(&tip[..tip_len]);
 
@@ -203,6 +227,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     if let Some(state) = state_ptr.as_ref() {
         if msg == state.taskbar_created {
             let _ = Shell_NotifyIconW(NIM_ADD, &state.nid);
+            return LRESULT(0);
+        }
+        if msg == WM_APP + 3 {
+            if let Some(state) = state_ptr.as_mut() {
+                let text = battery_tooltip();
+                copy_wide(&text, &mut state.nid.szTip);
+                let mut nid = state.nid;
+                nid.uFlags = NIF_TIP;
+                let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+            }
             return LRESULT(0);
         }
         if msg == WM_APP + 2 {
@@ -333,5 +367,29 @@ unsafe fn show_menu(hwnd: HWND, state: &TrayState) {
             let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tooltip_reflects_battery_state() {
+        BATTERY_PERCENT.store(-1, Ordering::Relaxed);
+        BATTERY_CHARGING.store(false, Ordering::Relaxed);
+        assert_eq!(battery_tooltip(), "HiveIgnis");
+
+        BATTERY_PERCENT.store(79, Ordering::Relaxed);
+        assert_eq!(battery_tooltip(), "HiveIgnis - Ignis battery 79%");
+
+        BATTERY_CHARGING.store(true, Ordering::Relaxed);
+        assert_eq!(
+            battery_tooltip(),
+            "HiveIgnis - Ignis battery 79% (charging)"
+        );
+
+        BATTERY_PERCENT.store(-1, Ordering::Relaxed);
+        BATTERY_CHARGING.store(false, Ordering::Relaxed);
     }
 }

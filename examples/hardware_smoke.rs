@@ -23,7 +23,11 @@ fn main() {
     }
 
     match hive::read_frame() {
-        Ok(frame) => println!("keyboard: read back {} bytes, header {:02X?}", frame.len(), &frame[..frame.len().min(12)]),
+        Ok(frame) => println!(
+            "keyboard: read back {} bytes, header {:02X?}",
+            frame.len(),
+            &frame[..frame.len().min(12)]
+        ),
         Err(e) => println!("keyboard: read failed: {e}"),
     }
 

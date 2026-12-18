@@ -16,20 +16,19 @@ use gpui_kit::{
 
 impl Workspace {
     pub fn view_keyboard(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (info, kb, online, hive_status) = {
+        let (info, kb, online) = {
             let s = self.state.read(cx);
             (
                 s.keyboard.clone(),
                 s.settings.keyboard.clone(),
                 s.hive_online,
-                s.hive_status.clone(),
             )
         };
 
         v_flex()
             .gap_4()
             .max_w(px(900.))
-            .child(self.keyboard_device_card(info.as_ref(), online, &hive_status, cx))
+            .child(self.keyboard_device_card(info.as_ref(), online, cx))
             .child(self.lighting_section(&kb, cx))
             .child(self.keymap_section(&kb, cx))
             .child(self.keyboard_advanced_section(cx))
@@ -39,17 +38,16 @@ impl Workspace {
         &self,
         info: Option<&hive::HiveInfo>,
         online: bool,
-        hive_status: &str,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let subtitle = match info {
             Some(i) => format!(
-                "{} · SinoWealth {:04X}:{:04X} · 96 LED map · {}",
+                "{} · {:04X}:{:04X} · {}",
                 i.product,
                 i.vid,
                 i.pid,
-                if online { hive_status } else { "lighting channel idle" }
+                if online { "connected" } else { "idle" }
             ),
             None => "Not connected. Plug in the Hive 75 over USB.".to_string(),
         };
@@ -77,7 +75,11 @@ impl Workspace {
         )
     }
 
-    fn lighting_section(&mut self, kb: &KeyboardSettings, cx: &mut Context<Self>) -> impl IntoElement {
+    fn lighting_section(
+        &mut self,
+        kb: &KeyboardSettings,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let effect = Effect::from_key(&kb.effect);
 
@@ -136,13 +138,13 @@ impl Workspace {
             })));
         }
 
-        let mut palette = h_flex().gap_1().items_center();
+        let mut palette = h_flex().gap_1().items_center().flex_wrap();
         for (i, c) in PALETTE.iter().copied().enumerate() {
             let selected = self.paint == c;
             palette = palette.child(
                 div()
                     .id(SharedString::from(format!("paint-{i}")))
-                    .size(px(20.))
+                    .size(px(16.))
                     .rounded_sm()
                     .bg(rgb(rgb_u32(c)))
                     .cursor_pointer()
@@ -162,21 +164,45 @@ impl Workspace {
         GroupBox::new()
             .fill()
             .title("Lighting")
-            .child(h_flex().items_center().gap_3().child(
-                div().w(px(78.)).text_sm().text_color(muted).child("Effect"),
-            ).child(effects))
-            .child(h_flex().items_center().gap_3().child(
-                div().w(px(78.)).text_sm().text_color(muted).child("Brightness"),
-            ).child(brightness))
-            .child(h_flex().items_center().gap_3().child(
-                div().w(px(78.)).text_sm().text_color(muted).child("Speed"),
-            ).child(speed))
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().w(px(78.)).text_sm().text_color(muted).child("Effect"))
+                    .child(effects),
+            )
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .w(px(78.))
+                            .text_sm()
+                            .text_color(muted)
+                            .child("Brightness"),
+                    )
+                    .child(brightness),
+            )
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().w(px(78.)).text_sm().text_color(muted).child("Speed"))
+                    .child(speed),
+            )
             .child(
                 h_flex()
                     .items_center()
                     .gap_3()
                     .child(div().w(px(78.)).text_sm().text_color(muted).child("Paint"))
-                    .child(palette)
+                    .child(palette),
+            )
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().w(px(78.)))
                     .child(self.paint_stepper(cx)),
             )
             .child(
@@ -204,7 +230,8 @@ impl Workspace {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.update_state(cx, |s, _| {
                                     let n = s.settings.keyboard.colors.len().max(1);
-                                    for (i, c) in s.settings.keyboard.colors.iter_mut().enumerate() {
+                                    for (i, c) in s.settings.keyboard.colors.iter_mut().enumerate()
+                                    {
                                         *c = hsl_to_rgb(i as f32 / n as f32, 0.85, 0.55);
                                     }
                                     s.sync_hive();
@@ -212,26 +239,27 @@ impl Workspace {
                                 });
                             })),
                     )
-                    .child(
-                        Button::new("clear-colors")
-                            .small()
-                            .label("Clear")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.update_state(cx, |s, _| {
-                                    s.settings.keyboard.colors.fill([0, 0, 0]);
-                                    s.sync_hive();
-                                    s.save();
-                                });
-                            })),
-                    ),
+                    .child(Button::new("clear-colors").small().label("Clear").on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.update_state(cx, |s, _| {
+                                s.settings.keyboard.colors.fill([0, 0, 0]);
+                                s.sync_hive();
+                                s.save();
+                            });
+                        }),
+                    )),
             )
     }
 
-    fn keymap_section(&mut self, kb: &KeyboardSettings, cx: &mut Context<Self>) -> impl IntoElement {
+    fn keymap_section(
+        &mut self,
+        kb: &KeyboardSettings,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let mut rows = v_flex().gap_1();
+        let mut rows = v_flex().gap(px(2.));
         for row in layout::rows() {
-            let mut r = h_flex().gap_1();
+            let mut r = h_flex().gap(px(2.));
             for key in row {
                 r = r.child(self.keycap(key, kb.color(key.led), cx));
             }
@@ -242,23 +270,19 @@ impl Workspace {
         let key_name = layout::key_at_led(self.selected_key)
             .map(|k| k.label)
             .unwrap_or("?");
-        GroupBox::new()
-            .fill()
-            .title("Key map")
-            .child(rows)
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_2()
-                    .pt_2()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(super::color_dot(selected, 12.))
-                    .child(format!(
-                        "Selected {} · LED {} · click a key to paint it with the current colour",
-                        key_name, self.selected_key
-                    )),
-            )
+        GroupBox::new().fill().title("Key map").child(rows).child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .pt_2()
+                .text_xs()
+                .text_color(muted)
+                .child(super::color_dot(selected, 12.))
+                .child(format!(
+                    "Selected {} · LED {} · click a key to paint it with the current colour",
+                    key_name, self.selected_key
+                )),
+        )
     }
 
     fn keycap(&self, key: KeyDef, color: Rgb, cx: &mut Context<Self>) -> impl IntoElement {
@@ -276,7 +300,7 @@ impl Workspace {
             .items_center()
             .justify_center()
             .w(px(width))
-            .h(px(30.))
+            .h(px(22.))
             .rounded(px(5.))
             .bg(rgb(rgb_u32(color)))
             .text_color(rgb(text_on(color)))
@@ -284,7 +308,11 @@ impl Workspace {
             .border_2()
             .border_color(border)
             .hover(|s| s.opacity(0.85));
-        let base = if arrow { base.text_sm() } else { base.text_xs() };
+        let base = if arrow {
+            base.text_size(px(10.))
+        } else {
+            base.text_size(px(9.))
+        };
         base.child(key.label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.selected_key = key.led;
@@ -297,15 +325,10 @@ impl Workspace {
         GroupBox::new()
             .fill()
             .title("Lighting channel")
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(format!(
-                        "Feature report 6 · 520 bytes · {} LEDs in the current map",
-                        LED_COUNT
-                    )),
-            )
+            .child(div().text_xs().text_color(muted).child(format!(
+                "Feature report 6 · 520 bytes · {} LEDs in the current map",
+                LED_COUNT
+            )))
             .child(
                 h_flex()
                     .gap_2()
@@ -330,7 +353,9 @@ impl Workspace {
                             .small()
                             .label("Send current frame")
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                let cfg = HiveConfig::from_settings(&this.state.read(cx).settings.keyboard);
+                                let cfg = HiveConfig::from_settings(
+                                    &this.state.read(cx).settings.keyboard,
+                                );
                                 match hive::send_frame(&cfg.render(0.0)) {
                                     Ok(()) => this.push_log("frame sent"),
                                     Err(e) => this.push_log(format!("send failed: {e}")),

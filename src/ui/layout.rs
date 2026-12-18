@@ -4,8 +4,8 @@
 //! SinoWealth 010C platform). If a Hive 75 v2 revision wires its matrix
 //! differently, the indices can be adjusted here without touching the UI.
 
-pub const KEY_UNIT: f32 = 30.0;
-pub const KEY_GAP: f32 = 4.0;
+pub const KEY_UNIT: f32 = 19.0;
+pub const KEY_GAP: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct KeyDef {

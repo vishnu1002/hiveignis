@@ -7,8 +7,10 @@ use gpui_kit::{
     component::{
         button::{Button, ButtonVariants as _},
         group_box::{GroupBox, GroupBoxVariants as _},
-        h_flex, scroll::ScrollableElement as _, switch::Switch, v_flex, ActiveTheme as _,
-        Sizable as _,
+        h_flex,
+        scroll::ScrollableElement as _,
+        switch::Switch,
+        v_flex, ActiveTheme as _, Sizable as _,
     },
     *,
 };
@@ -385,7 +387,12 @@ impl Workspace {
             )
     }
 
-    fn probe_button(&self, label: &'static str, page: u8, cx: &mut Context<Self>) -> impl IntoElement {
+    fn probe_button(
+        &self,
+        label: &'static str,
+        page: u8,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         Button::new(SharedString::from(format!("probe-{page}")))
             .small()
             .label(label)
@@ -397,5 +404,44 @@ impl Workspace {
                 }
                 cx.notify();
             }))
+    }
+
+    pub fn view_about(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        v_flex()
+            .gap_3()
+            .child(
+                GroupBox::new()
+                    .fill()
+                    .title("HiveIgnis")
+                    .child(div().text_sm().child(format!("Version {}", env!("CARGO_PKG_VERSION"))))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child("A tray utility for the Cosmic Byte Ignis mouse and the Kreo Hive 75 v2 keyboard, built with GPUI and GPUI Kit."),
+                    ),
+            )
+            .child(
+                GroupBox::new()
+                    .fill()
+                    .title("Hardware")
+                    .child(div().text_xs().child("Cosmic Byte Ignis · 248A/249A · HID FF01/10"))
+                    .child(div().text_xs().child("Kreo Hive 75 v2 · 258A:010C · HID FF00"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child("Bluetooth is play-only; configuration uses USB or the 2.4 GHz dongle."),
+                    ),
+            )
+            .child(
+                GroupBox::new()
+                    .fill()
+                    .title("Credits")
+                    .child(div().text_xs().child("GPUI and GPUI Kit (Zed Industries, Longbridge)"))
+                    .child(div().text_xs().child("OpenRGB SinoWealth 010C lighting protocol (GPL-2.0-or-later)"))
+                    .child(div().text_xs().child("Cosmic Byte Orbit protocol documentation")),
+            )
     }
 }

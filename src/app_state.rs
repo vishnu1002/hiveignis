@@ -17,6 +17,7 @@ pub struct AppState {
     pub hive_online: bool,
     pub hive_status: String,
     pub battery: Option<u8>,
+    pub battery_charging: bool,
     hive: HiveWorker,
     _hive_events: Task<()>,
     _battery: BatteryMonitor,
@@ -59,6 +60,7 @@ impl AppState {
             while let Ok(BatteryEvent::Reading(reading)) = battery_rx.recv().await {
                 let _ = this.update(cx, |state, cx| {
                     state.battery = Some(reading.percent);
+                    state.battery_charging = reading.charging;
                     cx.notify();
                 });
             }
@@ -72,6 +74,7 @@ impl AppState {
             hive_online: false,
             hive_status: "Looking for Hive 75...".into(),
             battery: None,
+            battery_charging: false,
             hive,
             _hive_events,
             _battery: battery,

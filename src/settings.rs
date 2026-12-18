@@ -155,7 +155,8 @@ impl Settings {
     pub fn save(&self) -> Result<(), String> {
         let dir = config_dir();
         fs::create_dir_all(&dir).map_err(|e| format!("create config dir: {e}"))?;
-        let text = serde_json::to_string_pretty(self).map_err(|e| format!("serialize settings: {e}"))?;
+        let text =
+            serde_json::to_string_pretty(self).map_err(|e| format!("serialize settings: {e}"))?;
         fs::write(config_path(), text).map_err(|e| format!("write settings: {e}"))
     }
 }

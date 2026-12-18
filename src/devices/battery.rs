@@ -78,7 +78,7 @@ impl BatteryMonitor {
                             percent: b.percent,
                             charging: b.charging(),
                         };
-                        crate::tray::set_battery(reading.percent);
+                        crate::tray::set_battery(reading.percent, reading.charging);
                         let _ = events.try_send(BatteryEvent::Reading(reading));
                         if policy.observe(reading.percent, reading.charging) {
                             on_low(reading.percent);
