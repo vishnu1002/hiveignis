@@ -103,6 +103,7 @@ src/
     keyboard.rs    keyboard page
     settings.rs    settings + diagnostics pages
     layout.rs      75% key map and LED indices
+assets/icons/      tray icon variants (.ico) and their SVG sources
 examples/          hardware probes and smoke tests
 ```
 

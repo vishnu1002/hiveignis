@@ -6,9 +6,11 @@
 use std::thread;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, LPARAM, LRESULT, WPARAM, ERROR_ALREADY_EXISTS, HANDLE, HWND, POINT,
+    GetLastError, LPARAM, LRESULT, WPARAM, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HWND,
+    POINT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_WARNING, NIM_ADD,
@@ -242,8 +244,27 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-/// The tray uses a generated ICO so the app has its own mark instead of the
-/// generic Windows application icon.
+const TRAY_ICON_WHITE: &[u8] = include_bytes!("../assets/icons/tray-white.ico");
+const TRAY_ICON_BLACK: &[u8] = include_bytes!("../assets/icons/tray-black.ico");
+
+/// The taskbar follows the system light/dark setting; pick the contrasting icon.
+fn taskbar_uses_light_theme() -> bool {
+    unsafe {
+        let mut value = 0u32;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let status = RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut _ as *mut std::ffi::c_void),
+            Some(&mut size),
+        );
+        status == ERROR_SUCCESS && value != 0
+    }
+}
+
 unsafe fn load_tray_icon() -> HICON {
     if let Some(path) = write_icon_file() {
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
@@ -262,106 +283,14 @@ unsafe fn load_tray_icon() -> HICON {
 }
 
 fn write_icon_file() -> Option<std::path::PathBuf> {
-    let path = std::env::temp_dir().join("hive-ignis-tray.ico");
-    std::fs::write(&path, make_ico()).ok()?;
-    Some(path)
-}
-
-/// Builds a 32x32 32-bit ICO entirely in memory.
-fn make_ico() -> Vec<u8> {
-    const S: usize = 32;
-    let mut canvas = vec![[0u8; 4]; S * S];
-
-    let mut put = |x: i32, y: i32, c: [u8; 4]| {
-        if (0..S as i32).contains(&x) && (0..S as i32).contains(&y) {
-            canvas[y as usize * S + x as usize] = c;
-        }
+    let bytes = if taskbar_uses_light_theme() {
+        TRAY_ICON_BLACK
+    } else {
+        TRAY_ICON_WHITE
     };
-
-    let bg = [24u8, 24, 34, 255];
-    let orange = [255u8, 122, 40, 255];
-    let cyan = [40u8, 200, 220, 255];
-    let dark = [16u8, 16, 22, 255];
-
-    // Rounded background.
-    for y in 0..S as i32 {
-        for x in 0..S as i32 {
-            let dx = (x - 16).abs();
-            let dy = (y - 16).abs();
-            if dx <= 13 && dy <= 13 {
-                let corner = (dx > 9 && dy > 9) && ((dx - 9) * (dx - 9) + (dy - 9) * (dy - 9) > 16);
-                if !corner {
-                    put(x, y, bg);
-                }
-            }
-        }
-    }
-
-    // Mouse silhouette.
-    for y in 7..26 {
-        for x in 6..16 {
-            let dx = (x - 11) as f32;
-            let dy = if y < 16 { (y - 11) as f32 } else { (y - 21) as f32 };
-            if dx * dx + dy * dy <= 20.0 || ((11..=21).contains(&y) && dx.abs() <= 4.0) {
-                put(x, y, orange);
-            }
-        }
-    }
-    for y in 11..16 {
-        put(11, y, dark);
-    }
-
-    // Keyboard silhouette with key dots.
-    for y in 13..26 {
-        for x in 18..28 {
-            put(x, y, cyan);
-        }
-    }
-    for ky in 0..2 {
-        for kx in 0..3 {
-            for dy in 0..2 {
-                for dx in 0..2 {
-                    put(19 + kx * 3 + dx, 16 + ky * 4 + dy, dark);
-                }
-            }
-        }
-    }
-
-    let xor_size = S * S * 4;
-    let and_size = S * 4;
-    let image_size = 40 + xor_size + and_size;
-    let mut out = Vec::with_capacity(22 + image_size);
-
-    // ICONDIR + ICONDIRENTRY
-    out.extend(0u16.to_le_bytes());
-    out.extend(1u16.to_le_bytes());
-    out.extend(1u16.to_le_bytes());
-    out.extend([S as u8, S as u8, 0, 0]);
-    out.extend(1u16.to_le_bytes());
-    out.extend(32u16.to_le_bytes());
-    out.extend((image_size as u32).to_le_bytes());
-    out.extend(22u32.to_le_bytes());
-
-    // BITMAPINFOHEADER (height doubled: XOR + AND mask)
-    out.extend(40u32.to_le_bytes());
-    out.extend((S as i32).to_le_bytes());
-    out.extend(((S * 2) as i32).to_le_bytes());
-    out.extend(1u16.to_le_bytes());
-    out.extend(32u16.to_le_bytes());
-    out.extend(0u32.to_le_bytes());
-    out.extend((xor_size as u32).to_le_bytes());
-    out.extend([0u8; 16]);
-
-    // XOR pixels, BGRA, bottom-up.
-    for y in (0..S).rev() {
-        for x in 0..S {
-            let p = canvas[y * S + x];
-            out.extend([p[2], p[1], p[0], p[3]]);
-        }
-    }
-    // AND mask: all opaque, alpha handles transparency.
-    out.extend(vec![0u8; and_size]);
-    out
+    let path = std::env::temp_dir().join("hiveignis-tray.ico");
+    std::fs::write(&path, bytes).ok()?;
+    Some(path)
 }
 
 unsafe fn show_menu(hwnd: HWND, state: &TrayState) {
