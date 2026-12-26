@@ -58,7 +58,7 @@ impl Workspace {
                 .child(
                     v_flex()
                         .gap_1()
-                        .child(div().text_lg().font_semibold().child("Kreo Hive 75 v2"))
+                        .child(div().text_sm().font_semibold().child("Kreo Hive 75 v2"))
                         .child(div().text_xs().text_color(muted).child(subtitle)),
                 )
                 .child(
@@ -293,7 +293,6 @@ impl Workspace {
             cx.theme().border
         };
         let width = key.units * KEY_UNIT - layout::KEY_GAP;
-        let arrow = matches!(key.label, "←" | "↓" | "→" | "↑");
         let base = div()
             .id(SharedString::from(format!("key-{}", key.led)))
             .flex()
@@ -308,11 +307,6 @@ impl Workspace {
             .border_2()
             .border_color(border)
             .hover(|s| s.opacity(0.85));
-        let base = if arrow {
-            base.text_size(px(10.))
-        } else {
-            base.text_size(px(9.))
-        };
         base.child(key.label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.selected_key = key.led;

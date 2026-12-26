@@ -2,7 +2,7 @@
 
 use super::Workspace;
 use crate::devices::{hive, ignis};
-use crate::settings::{Backdrop, Settings};
+use crate::settings::Settings;
 use gpui_kit::{
     component::{
         button::{Button, ButtonVariants as _},
@@ -51,26 +51,6 @@ impl Workspace {
             let s = self.state.read(cx);
             (s.settings.clone(), cx.theme().muted_foreground, s.battery)
         };
-
-        let mut backdrops = h_flex().gap_1();
-        for backdrop in [Backdrop::Solid, Backdrop::Mica, Backdrop::MicaAlt] {
-            let selected = settings.app.backdrop == backdrop;
-            let mut button =
-                Button::new(SharedString::from(format!("backdrop-{}", backdrop.label())))
-                    .small()
-                    .label(backdrop.label());
-            if selected {
-                button = button.primary();
-            }
-            backdrops =
-                backdrops.child(button.on_click(cx.listener(move |this, _, window, cx| {
-                    window.set_background_appearance(backdrop.appearance());
-                    this.update_state(cx, move |s, _| {
-                        s.settings.app.backdrop = backdrop;
-                        s.save();
-                    });
-                })));
-        }
 
         v_flex()
             .gap_4()
@@ -139,25 +119,6 @@ impl Workspace {
                             ),
                     )
                     .footer("The tray icon starts with the app; close the window to keep running in the background."),
-            )
-            .child(
-                GroupBox::new()
-                    .fill()
-                    .title("Appearance")
-                    .child(
-                        h_flex()
-                            .items_center()
-                            .justify_between()
-                            .py_1()
-                            .child(div().text_sm().child("Window backdrop"))
-                            .child(backdrops),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child("Mica and Mica Alt need Windows 11 22H2 or newer."),
-                    ),
             )
             .child(
                 GroupBox::new()

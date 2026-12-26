@@ -118,19 +118,16 @@ fn open_main_window(state: Entity<AppState>, cx: &mut App) {
         return;
     }
 
-    let (bounds, backdrop) = {
+    let bounds = {
         let app_state = state.read(cx);
-        (
-            main_window_bounds(app_state, cx),
-            app_state.settings.app.backdrop,
-        )
+        main_window_bounds(app_state, cx)
     };
     let options = WindowOptions {
         window_bounds: Some(bounds),
         window_min_size: Some(size(px(400.), px(520.))),
         is_resizable: false,
         is_minimizable: false,
-        window_background: backdrop.appearance(),
+        window_background: WindowBackgroundAppearance::Opaque,
         ..Default::default()
     };
 

@@ -127,17 +127,44 @@ pub fn raw_read_page(page: u8) -> Result<Option<Vec<u8>>, String> {
     send_and_read(&build_frame(0x01, 0x00, &[0x00, page]), 500)
 }
 
+/// Charging status byte value in the device-info reply (offset 14).
+pub const CHARGING_STATUS: u8 = 0x01;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Battery {
     pub percent: u8,
-    /// Vendor status byte at reply offset 14. Treated as a charging/USB hint.
+    /// Vendor status byte at reply offset 14. 0x01 while charging.
     pub status: u8,
 }
 
 impl Battery {
     pub fn charging(&self) -> bool {
-        self.status != 0
+        self.status == CHARGING_STATUS
     }
+}
+
+/// Decode a device-info reply frame.
+///
+/// Frame layout: `[10 00 01 0B "E031" ...]`, sensor id at offset 10,
+/// battery percentage at offset 13 and the charging hint at offset 14.
+fn decode_battery_reply(d: &[u8]) -> Result<Battery, String> {
+    if d.len() < 15 {
+        return Err("battery frame too short".into());
+    }
+    if d[0] != 0x10 || d[1] != 0x00 || d[2] != 0x01 || d[3] != 0x0B {
+        return Err("unexpected battery frame signature".into());
+    }
+    if &d[4..8] != b"E031" {
+        return Err("unexpected device id".into());
+    }
+    let percent = d[13];
+    if percent > 100 {
+        return Err(format!("unexpected battery value {percent}"));
+    }
+    Ok(Battery {
+        percent,
+        status: d[14],
+    })
 }
 
 /// Reads the device-info page and decodes the battery field.
@@ -162,14 +189,7 @@ pub fn read_battery() -> Result<Battery, String> {
             Ok(n) => {
                 let d = &reply[..n];
                 if d.len() > 14 && d[0] == 0x10 && d[3] == 0x0B {
-                    let percent = d[13];
-                    if percent <= 100 {
-                        return Ok(Battery {
-                            percent,
-                            status: d[14],
-                        });
-                    }
-                    return Err(format!("unexpected battery value {percent}"));
+                    return decode_battery_reply(d);
                 }
             }
             Err(e) => return Err(format!("Ignis read: {e}")),
@@ -382,5 +402,64 @@ mod tests {
         assert_eq!(f[4], 0x23);
         let raw = dpi_to_raw(1600) as u8;
         assert_eq!(&f[13..17], &[raw, 0, raw, 0]);
+    }
+
+    fn battery_frame(percent: u8, status: u8) -> [u8; 32] {
+        let mut d = [0u8; 32];
+        d[0] = 0x10;
+        d[1] = 0x00;
+        d[2] = 0x01;
+        d[3] = 0x0B;
+        d[4..8].copy_from_slice(b"E031");
+        d[13] = percent;
+        d[14] = status;
+        d
+    }
+
+    #[test]
+    fn battery_frame_decodes_percent_and_status() {
+        let b = decode_battery_reply(&battery_frame(0x4F, 0x01)).unwrap();
+        assert_eq!(b.percent, 0x4F);
+        assert!(b.charging());
+    }
+
+    #[test]
+    fn battery_frame_rejects_wrong_signature() {
+        let mut d = battery_frame(0x4F, 0x01);
+        d[3] = 0x0C;
+        assert!(decode_battery_reply(&d).is_err());
+    }
+
+    #[test]
+    fn battery_frame_rejects_wrong_device_id() {
+        let mut d = battery_frame(0x4F, 0x01);
+        d[4] = b'X';
+        assert!(decode_battery_reply(&d).is_err());
+    }
+
+    #[test]
+    fn battery_frame_rejects_percent_over_100() {
+        assert!(decode_battery_reply(&battery_frame(0xFF, 0x01)).is_err());
+    }
+
+    #[test]
+    fn charging_follows_status_byte() {
+        let charging = Battery {
+            percent: 50,
+            status: CHARGING_STATUS,
+        };
+        assert!(charging.charging());
+
+        let not_charging = Battery {
+            percent: 50,
+            status: 0x00,
+        };
+        assert!(!not_charging.charging());
+
+        let other = Battery {
+            percent: 50,
+            status: 0x02,
+        };
+        assert!(!other.charging());
     }
 }

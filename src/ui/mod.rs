@@ -43,6 +43,9 @@ pub fn rgb_u32(c: Rgb) -> u32 {
     ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | c[2] as u32
 }
 
+/// Fixed window background: dark gray.
+pub const WINDOW_BACKGROUND: Rgb = [25, 25, 25];
+
 pub fn text_on(c: Rgb) -> u32 {
     let l = 0.2126 * c[0] as f32 + 0.7152 * c[1] as f32 + 0.0722 * c[2] as f32;
     if l > 150.0 {
@@ -491,18 +494,10 @@ impl Render for Workspace {
                 _ => self.view_keyboard(cx).into_any_element(),
             },
         };
-        let backdrop = self.state.read(cx).settings.app.backdrop;
-        let background = if backdrop.is_translucent() {
-            // Let the Mica material show through while keeping text readable.
-            cx.theme().background.opacity(0.55)
-        } else {
-            cx.theme().background
-        };
-
         v_flex()
             .relative()
             .size_full()
-            .bg(background)
+            .bg(rgb(rgb_u32(WINDOW_BACKGROUND)))
             .text_color(cx.theme().foreground)
             .child(self.header(cx))
             .child(self.nav_bar(cx))
